@@ -11,12 +11,12 @@ export const MAX_LIVES = 3;
 
 export const PHYSICS = {
   gravity: 2300,
-  jumpVelocity: -760,
+  jumpVelocity: -800,
   baseSpeed: 250, // px/s at the farm gate; the run gets faster with distance
   sprintMultiplier: 1.55,
-  staminaMax: 100,
-  staminaDrain: 34, // per second of sprinting
-  staminaRegen: 22, // per second while not sprinting
+  staminaMax: 120,
+  staminaDrain: 30, // per second of sprinting: a full bar is four seconds
+  staminaRegen: 26, // per second while not sprinting
   slideTime: 0.55, // seconds a duck/slide lasts
   invulnerableTime: 1.3, // seconds after a hazard hit
   knockbackSpeed: 120, // px/s lost right after a hit
@@ -28,6 +28,7 @@ export const SCORE = {
   pie: 100,
   gravy: 150,
   goldenFeather: 250,
+  nearMiss: 25, // a clean dodge past a hazard or a knife: skill pays
   comboWindow: 3.0, // seconds; pickups inside it double the next one
   escapeBonus: 500,
 };
@@ -48,6 +49,7 @@ export const STAGES = [
     hazardGap: 340, // px between hazard spawns (shrinks with distance)
     farmerAggression: 0.9, // multiplier on chase speed and spotting
     label: 'Stage 1 — The Farmyard',
+    bannerSub: 'Outrun Farmer Bram — the chase begins!',
   },
   {
     name: 'BARN',
@@ -61,6 +63,7 @@ export const STAGES = [
     hazardGap: 290,
     farmerAggression: 1.15,
     label: 'Stage 2 — The Barn',
+    bannerSub: 'Low beams — slide! The farmer runs faster now.',
   },
   {
     name: 'KITCHEN',
@@ -74,6 +77,7 @@ export const STAGES = [
     hazardGap: 245,
     farmerAggression: 1.4,
     label: 'Stage 3 — The Kitchen',
+    bannerSub: 'The oven is hot — mind the flame jets!',
   },
 ];
 

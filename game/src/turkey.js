@@ -36,6 +36,13 @@ export class Turkey {
     return this.y + this.height;
   }
 
+  // The hitbox is narrower than the drawing: the tail feathers do not
+  // count. A forgiving box keeps a well-timed jump over a fence fair
+  // instead of a pixel-perfect one.
+  get hitbox() {
+    return { x: this.x + 8, y: this.y, w: 48, h: this.height };
+  }
+
   get centerX() {
     return this.x + this.width / 2;
   }

@@ -17,9 +17,10 @@ export class World {
     this.obstacles = []; // {kind, x, y, w, h, ...}
     this.pickups = []; // {type, x, y, w, h, taken}
     this.knives = []; // thrown carving knives: {x, y, vx, vy, rot}
-    this.nextSpawnAt = 260; // distance (m) of the next hazard pattern
+    this.nextSpawnAt = 20; // distance (m) of the next hazard pattern
     this.distance = 0;
     this._seed = 1234567;
+    this._spawnCount = 0;
   }
 
   _rand() {
@@ -37,8 +38,9 @@ export class World {
     this.obstacles = [];
     this.pickups = [];
     this.knives = [];
-    this.nextSpawnAt = 200;
+    this.nextSpawnAt = 20;
     this.distance = 0;
+    this._spawnCount = 0;
   }
 
   // Spawn patterns ahead of the turkey as the run covers distance.
@@ -48,6 +50,7 @@ export class World {
       const spawnDistance = this.nextSpawnAt;
       const stage = stageAt(spawnDistance);
       this._spawnPattern(spawnDistance, stage);
+      this._spawnCount += 1;
       const gap = stage.hazardGap * (0.85 + this._rand() * 0.4);
       this.nextSpawnAt = spawnDistance + gap / 50; // px gap -> metres
     }
@@ -63,6 +66,14 @@ export class World {
   _spawnPattern(distance, stage) {
     const roll = this._rand();
     const x = this._spawnX(distance);
+    if (this._spawnCount === 0) {
+      // The run's first lesson, in the middle of the first chase: a hay
+      // bale to hide in, with corn beside it. Hiding is the escape
+      // hatch, and the player meets it while they need it.
+      this.obstacles.push({ kind: 'haybale', x, y: GROUND_Y - 62, w: 96, h: 62, hide: true });
+      this._spawnPickupRow(x + 150, 'corn');
+      return;
+    }
     if (stage.name === 'KITCHEN') {
       if (roll < 0.34) {
         // The oven's flame jet: telegraphed, then it erupts.
@@ -173,26 +184,66 @@ export class World {
   }
 
   // What the turkey touched this frame: hazards that hurt, pickups that
-  // score, and whether it is standing in a hiding place.
+  // score, clean dodges that earn a near-miss bonus, and whether it is
+  // standing in a hiding place.
   touches(turkey) {
     const hit = [];
     const got = [];
-    const turkeyBox = { x: turkey.x, y: turkey.y, w: turkey.width, h: turkey.height };
+    const nearMiss = [];
+    // Hazards and pickups meet the turkey's hitbox, not its drawing:
+    // the tail feathers do not count.
+    const turkeyBox = turkey.hitbox;
     for (const ob of this.obstacles) {
       if (ob.kind === 'ovenjet') {
-        if (ob.phase === 'flame' && this._overlaps(turkeyBox, ob)) hit.push(ob);
+        if (ob.phase === 'flame') ob.flameSeen = true;
+        if (ob.phase === 'flame' && this._overlaps(turkeyBox, ob)) {
+          ob.hit = true;
+          hit.push(ob);
+        } else if (ob.x + ob.w < turkeyBox.x && !ob.counted) {
+          // Jumped clean over a jet that was actually burning: skill pays.
+          ob.counted = true;
+          if (!ob.hit && ob.flameSeen) nearMiss.push(ob);
+        }
         continue;
       }
       if (ob.kind === 'beam') {
         // A beam only hurts when the turkey is tall enough to hit it.
-        if (!turkey.sliding && !turkey.ducking && this._overlaps(turkeyBox, ob)) hit.push(ob);
+        if (!turkey.sliding && !turkey.ducking && this._overlaps(turkeyBox, ob)) {
+          ob.hit = true;
+          hit.push(ob);
+        } else if (ob.x + ob.w < turkeyBox.x && !ob.counted) {
+          // Slid under it, or jumped clean over it: a dodge either way.
+          // Standing under a beam is free, so it only counts while low.
+          ob.counted = true;
+          if (!ob.hit && (turkey.sliding || turkey.ducking)) nearMiss.push(ob);
+        }
         continue;
       }
       if (ob.kind === 'haybale') continue; // shelter, never a hazard
-      if (this._overlaps(turkeyBox, ob)) hit.push(ob);
+      if (this._overlaps(turkeyBox, ob)) {
+        ob.hit = true;
+        hit.push(ob);
+      } else if (ob.x + ob.w < turkeyBox.x && !ob.counted) {
+        // Passed behind the turkey untouched. It only counts as a dodge
+        // when the turkey was up in the air over it: walking past a trap
+        // on the ground is not a dodge, it is luck the trap was low.
+        // The +40 lets a just-landed jump still count (a frame can be
+        // 50 ms, and a falling turkey drops ~38 px in one).
+        ob.counted = true;
+        const clearedAbove = turkeyBox.y + turkeyBox.h <= ob.y + 40;
+        if (!ob.hit && clearedAbove) nearMiss.push(ob);
+      }
     }
     for (const kn of this.knives) {
-      if (this._overlaps(turkeyBox, { x: kn.x - 16, y: kn.y - 6, w: 32, h: 12 })) hit.push(kn);
+      if (this._overlaps(turkeyBox, { x: kn.x - 16, y: kn.y - 6, w: 32, h: 12 })) {
+        kn.counted = true;
+        hit.push(kn);
+      } else if (!kn.counted && kn.x + 20 < turkeyBox.x) {
+        // The knife flew past without touching: close means it was close.
+        kn.counted = true;
+        const dy = Math.abs(kn.y - (turkeyBox.y + turkeyBox.h / 2));
+        if (dy < 110) nearMiss.push(kn);
+      }
     }
     for (const pk of this.pickups) {
       if (!pk.taken && this._overlaps(turkeyBox, pk)) {
@@ -200,6 +251,6 @@ export class World {
         got.push(pk);
       }
     }
-    return { hit, got, hiding: this.hidingSpotAt(turkeyBox) };
+    return { hit, got, nearMiss, hiding: this.hidingSpotAt(turkeyBox) };
   }
 }

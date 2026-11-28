@@ -3,7 +3,10 @@
 // and every screen, from the state the other files own. No game logic
 // here; drawing only. All art is original canvas drawing, no images.
 
-import { GAME_WIDTH, GAME_HEIGHT, GROUND_Y, ESCAPE_DISTANCE, PALETTE, STAGES } from './config.js';
+import { GAME_WIDTH, GAME_HEIGHT, GROUND_Y, ESCAPE_DISTANCE, PALETTE, PHYSICS, STAGES } from './config.js';
+import { drawBackground } from './scenery.js';
+
+export { drawBackground };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -37,219 +40,6 @@ function labelPill(ctx, str, cx, y, size, color) {
   roundRect(ctx, cx - w / 2, y - size / 2 - 5, w, size + 10, 9);
   ctx.fill();
   text(ctx, str, cx, y, size, color);
-}
-
-// ---- scenery ------------------------------------------------------------
-
-export function drawBackground(ctx, stage, distance, time) {
-  const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  grad.addColorStop(0, stage.skyTop);
-  grad.addColorStop(1, stage.skyBottom);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
-
-  // Sun with a sleepy Thanksgiving face, drifting slowly with the run.
-  const sunX = 1060 - (distance % 40);
-  ctx.fillStyle = '#ffd93b';
-  ellipse(ctx, sunX, 110, 52, 52);
-  ctx.fillStyle = '#f4a259';
-  ellipse(ctx, sunX - 16, 104, 6, 8);
-  ellipse(ctx, sunX + 16, 104, 6, 8);
-  ctx.strokeStyle = '#b07d2a';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(sunX, 122, 16, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
-
-  // Clouds, two layers of parallax.
-  ctx.fillStyle = 'rgba(255, 244, 224, 0.85)';
-  for (let i = 0; i < 4; i++) {
-    const cx = ((i * 360 - distance * 8) % (GAME_WIDTH + 200) + GAME_WIDTH + 200) % (GAME_WIDTH + 200) - 100;
-    const cy = 70 + i * 42;
-    ellipse(ctx, cx, cy, 52, 18);
-    ellipse(ctx, cx + 34, cy + 6, 40, 15);
-    ellipse(ctx, cx - 36, cy + 8, 36, 13);
-  }
-
-  // Distant hills.
-  ctx.fillStyle = stage.name === 'KITCHEN' ? '#a86a5e' : '#5e8c4a';
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  for (let x = 0; x <= GAME_WIDTH; x += 80) {
-    ctx.lineTo(x, GROUND_Y - 60 - Math.sin((x + distance * 12) * 0.006) * 26);
-  }
-  ctx.lineTo(GAME_WIDTH, GROUND_Y);
-  ctx.closePath();
-  ctx.fill();
-
-  if (stage.name === 'FARMYARD') drawFarmyardMid(ctx, distance, time);
-  else if (stage.name === 'BARN') drawBarnMid(ctx, distance);
-  else drawKitchenMid(ctx, distance, time);
-
-  // Ground.
-  ctx.fillStyle = stage.ground;
-  ctx.fillRect(0, GROUND_Y, GAME_WIDTH, GAME_HEIGHT - GROUND_Y);
-  ctx.fillStyle = stage.grass;
-  ctx.fillRect(0, GROUND_Y, GAME_WIDTH, 10);
-  // Track marks scrolling past.
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  for (let i = 0; i < 14; i++) {
-    const tx = ((i * 110 - distance * 50) % (GAME_WIDTH + 110) + GAME_WIDTH + 110) % (GAME_WIDTH + 110) - 55;
-    ctx.fillRect(tx, GROUND_Y + 34, 46, 5);
-  }
-}
-
-function drawFarmyardMid(ctx, distance) {
-  // Fence posts marching past, a red barn and a pumpkin patch.
-  ctx.strokeStyle = '#7a4a21';
-  ctx.lineWidth = 7;
-  const offset = (distance * 50) % 120;
-  for (let x = -offset; x < GAME_WIDTH + 120; x += 120) {
-    ctx.beginPath();
-    ctx.moveTo(x, GROUND_Y - 8);
-    ctx.lineTo(x, GROUND_Y - 74);
-    ctx.stroke();
-  }
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y - 58);
-  ctx.lineTo(GAME_WIDTH, GROUND_Y - 58);
-  ctx.moveTo(0, GROUND_Y - 30);
-  ctx.lineTo(GAME_WIDTH, GROUND_Y - 30);
-  ctx.stroke();
-  // The barn, far off, never quite reached.
-  const bx = 880 - (distance * 6) % 1400;
-  ctx.fillStyle = '#a93226';
-  ctx.fillRect(bx, GROUND_Y - 190, 220, 190);
-  ctx.fillStyle = '#7b241c';
-  ctx.beginPath();
-  ctx.moveTo(bx - 14, GROUND_Y - 190);
-  ctx.lineTo(bx + 110, GROUND_Y - 260);
-  ctx.lineTo(bx + 234, GROUND_Y - 190);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#f5e6c8';
-  ctx.fillRect(bx + 80, GROUND_Y - 90, 60, 90);
-  ctx.strokeStyle = '#5d1a12';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(bx + 80, GROUND_Y - 90);
-  ctx.lineTo(bx + 140, GROUND_Y);
-  ctx.moveTo(bx + 140, GROUND_Y - 90);
-  ctx.lineTo(bx + 80, GROUND_Y);
-  ctx.stroke();
-  // Pumpkins by the fence.
-  ctx.fillStyle = '#e67e22';
-  for (let i = 0; i < 3; i++) {
-    ellipse(ctx, 150 + i * 46 - (distance * 50 % 46), GROUND_Y - 16, 20, 15);
-  }
-}
-
-function drawBarnMid(ctx, distance) {
-  // Wooden beams overhead and hay bales stacked at the back.
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(0, 0, GAME_WIDTH, 130);
-  ctx.fillStyle = '#4a2f1d';
-  const off = (distance * 50) % 260;
-  for (let x = -off; x < GAME_WIDTH + 260; x += 260) {
-    ctx.fillRect(x, 0, 34, 150);
-  }
-  ctx.fillStyle = '#6b4226';
-  ctx.fillRect(0, 130, GAME_WIDTH, 18);
-  ctx.fillStyle = '#c9a227';
-  for (let i = 0; i < 5; i++) {
-    const hx = ((i * 300 - distance * 50) % (GAME_WIDTH + 300) + GAME_WIDTH + 300) % (GAME_WIDTH + 300) - 150;
-    ellipse(ctx, hx, GROUND_Y - 26, 66, 30);
-    ctx.strokeStyle = '#a67c00';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(hx, GROUND_Y - 26, 44, 0.3, Math.PI - 0.3);
-    ctx.stroke();
-  }
-  // A sleepy barn cat watches from a beam.
-  ctx.fillStyle = '#2c2c2c';
-  ellipse(ctx, 640, 150, 26, 14);
-  ctx.beginPath();
-  ctx.moveTo(622, 140);
-  ctx.lineTo(626, 122);
-  ctx.lineTo(634, 138);
-  ctx.moveTo(650, 140);
-  ctx.lineTo(654, 122);
-  ctx.lineTo(660, 138);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawKitchenMid(ctx, distance, time) {
-  // Tiled wall, a window with the woods outside, and the dreaded oven.
-  ctx.fillStyle = '#f3e2c7';
-  ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
-  ctx.strokeStyle = 'rgba(180, 140, 100, 0.5)';
-  ctx.lineWidth = 2;
-  for (let y = 40; y < GROUND_Y; y += 64) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(GAME_WIDTH, y);
-    ctx.stroke();
-  }
-  for (let x = 32; x < GAME_WIDTH; x += 64) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, GROUND_Y);
-    ctx.stroke();
-  }
-  // Window: the woods, and freedom, visible through it.
-  ctx.fillStyle = '#7fb069';
-  ctx.fillRect(150, 90, 220, 170);
-  ctx.fillStyle = '#87ceeb';
-  ctx.fillRect(150, 90, 220, 100);
-  ctx.fillStyle = '#2d6a4f';
-  ctx.beginPath();
-  ctx.moveTo(170, 260);
-  ctx.lineTo(200, 180);
-  ctx.lineTo(230, 260);
-  ctx.moveTo(240, 260);
-  ctx.lineTo(275, 170);
-  ctx.lineTo(310, 260);
-  ctx.moveTo(320, 260);
-  ctx.lineTo(345, 190);
-  ctx.lineTo(368, 260);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#5d4030';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(150, 90, 220, 170);
-  ctx.beginPath();
-  ctx.moveTo(260, 90);
-  ctx.lineTo(260, 260);
-  ctx.moveTo(150, 175);
-  ctx.lineTo(370, 175);
-  ctx.stroke();
-  // The oven, waiting, at the back of the room.
-  const ox = 980 - (distance * 4) % 300;
-  ctx.fillStyle = '#3a3a3a';
-  roundRect(ctx, ox, GROUND_Y - 210, 190, 210, 10);
-  ctx.fill();
-  ctx.fillStyle = '#1c1c1c';
-  roundRect(ctx, ox + 18, GROUND_Y - 170, 154, 110, 8);
-  ctx.fill();
-  const flicker = 0.6 + Math.sin(time * 9) * 0.25 + Math.sin(time * 23) * 0.15;
-  ctx.fillStyle = `rgba(255, ${Math.floor(120 * flicker)}, 20, 0.9)`;
-  ellipse(ctx, ox + 95, GROUND_Y - 115, 52 * flicker, 34 * flicker);
-  ctx.fillStyle = '#e8e8e8';
-  for (let i = 0; i < 3; i++) ctx.fillRect(ox + 30 + i * 48, GROUND_Y - 44, 26, 8);
-  // Hanging pots.
-  ctx.strokeStyle = '#444';
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 3; i++) {
-    const px = 560 + i * 90;
-    ctx.beginPath();
-    ctx.moveTo(px, 0);
-    ctx.lineTo(px, 60);
-    ctx.stroke();
-    ctx.fillStyle = '#555';
-    ellipse(ctx, px, 78, 26, 16);
-  }
 }
 
 // ---- actors ---------------------------------------------------------------
@@ -395,8 +185,13 @@ export function drawFarmer(ctx, farmer, time) {
     ctx.stroke();
   }
   // Searching: a "?" above his head. Chasing: a red "!" and a shout.
+  // Winded: bent over, puffing, no threat for a moment. Startled: "WOAH!".
   if (farmer.mode === 'search') {
     text(ctx, '?', x + w / 2, y - 30, 34, '#fff');
+  } else if (farmer.mode === 'startled') {
+    text(ctx, 'WOAH!', x + w / 2, y - 30, 18, '#ffe9b0');
+  } else if (farmer.mode === 'tired') {
+    text(ctx, 'huff… huff…', x + w / 2, y - 30, 16, '#ffe9b0');
   } else if (chasing) {
     text(ctx, '!', x + w / 2, y - 30, 40, PALETTE.danger);
     text(ctx, 'GET BACK HERE!', x + w / 2, y - 58, 16, PALETTE.danger);
@@ -596,7 +391,7 @@ export function drawHUD(ctx, game) {
   roundRect(ctx, 36, 88, 150, 10, 5);
   ctx.fill();
   ctx.fillStyle = '#f39c12';
-  roundRect(ctx, 36, 88, 150 * (turkey.stamina / 100), 10, 5);
+  roundRect(ctx, 36, 88, 150 * (turkey.stamina / PHYSICS.staminaMax), 10, 5);
   ctx.fill();
   labelPill(ctx, 'SPRINT (SHIFT)', 111, 122, 12, 'rgba(255,255,255,0.9)');
   // Spotted meter: the farmer is onto you.
@@ -609,8 +404,12 @@ export function drawHUD(ctx, game) {
     if (farmer.mode === 'chase') {
       const flash = Math.floor(Date.now() / 180) % 2 === 0;
       text(ctx, '!! SPOTTED — RUN !!', GAME_WIDTH / 2, 147, 20, flash ? '#ff5b4d' : '#fff');
+    } else if (farmer.mode === 'startled') {
+      text(ctx, 'HE SPOTTED YOU — RUN!', GAME_WIDTH / 2, 147, 18, '#ff5b4d');
     } else if (farmer.mode === 'search') {
       text(ctx, 'HE IS SEARCHING… HIDE IN THE HAY!', GAME_WIDTH / 2, 147, 16, '#ffe9b0');
+    } else if (farmer.mode === 'tired') {
+      text(ctx, "HE'S WINDED — RUN!", GAME_WIDTH / 2, 147, 18, '#7CFC98');
     } else {
       ctx.fillStyle = PALETTE.danger;
       roundRect(ctx, ax + 6, 138, (alertW - 12) * farmer.alert, 18, 6);
@@ -641,7 +440,18 @@ function button(ctx, rect, label, hover) {
   text(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, 24, '#fff');
 }
 
-export function drawTitle(ctx, mouse, time) {
+// A big stage-change banner: the run tells the player the ground has
+// shifted under them, and the next stage's warning, before the danger
+// arrives. Shown for a couple of seconds when the stage changes.
+export function drawStageBanner(ctx, banner) {
+  const fade = Math.min(1, banner.timer / 0.5);
+  ctx.globalAlpha = fade;
+  labelPill(ctx, banner.label.toUpperCase(), GAME_WIDTH / 2, 250, 34, '#ffd700');
+  text(ctx, banner.sub, GAME_WIDTH / 2, 296, 21, '#fff');
+  ctx.globalAlpha = 1;
+}
+
+export function drawTitle(ctx, mouse, time, best) {
   ctx.fillStyle = 'rgba(40, 18, 4, 0.45)';
   ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   // A big turkey on the title, mid-gobble.
@@ -659,6 +469,10 @@ export function drawTitle(ctx, mouse, time) {
   text(ctx, 'SPACE / ↑ jump      ↓ duck & hide in the hay', 640, 402, 19, '#ffe9b0');
   text(ctx, 'SHIFT sprint      P pause      M mute', 640, 430, 19, '#ffe9b0');
   text(ctx, 'Dodge the oven, the knives and the traps. Grab the corn.', 640, 462, 19, '#fff');
+  if (best && best.distance > 0) {
+    // The reason to run again, on the title: your best run, staring back.
+    text(ctx, `BEST RUN  ${Math.floor(best.distance)} m  •  BEST SCORE  ${Math.floor(best.score)}`, 640, 490, 17, '#7CFC98');
+  }
   const btn = { x: 490, y: 500, w: 300, h: 56 };
   const hover = mouse.x >= btn.x && mouse.x <= btn.x + btn.w && mouse.y >= btn.y && mouse.y <= btn.y + btn.h;
   button(ctx, btn, '▶  START THE RUN', hover);

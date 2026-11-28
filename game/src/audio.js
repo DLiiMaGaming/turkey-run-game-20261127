@@ -54,6 +54,13 @@ export class SoundBank {
     this._tone(460, 0.2, 0.14, 'square', 0.12, 300);
   }
 
+  // A close shave with a carving knife: two quick notes, higher than a
+  // pickup, so the ear knows it was skill, not a snack.
+  nearMiss() {
+    this._tone(990, 0, 0.08, 'triangle', 0.14);
+    this._tone(1320, 0.07, 0.12, 'triangle', 0.14);
+  }
+
   jump() {
     this._tone(300, 0, 0.16, 'sine', 0.14, 640);
   }

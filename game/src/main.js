@@ -28,7 +28,9 @@ import {
   drawTitle,
   drawEndScreen,
   drawPaused,
+  drawStageBanner,
 } from './render.js';
+import { Popups, ScreenShake, FallingLeaves } from './effects.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -40,6 +42,9 @@ const sounds = new SoundBank();
 const turkey = new Turkey(250);
 const farmer = new Farmer(1050);
 const world = new World();
+const popups = new Popups();
+const shake = new ScreenShake();
+const leaves = new FallingLeaves();
 
 const game = {
   state: 'title', // title | playing | paused | caught | escaped
@@ -47,11 +52,14 @@ const game = {
   distance: 0,
   lives: MAX_LIVES,
   pickups: 0,
+  nearMisses: 0,
   bestDistance: 0,
+  bestScore: 0,
   combo: 0,
   comboTimer: 0,
   time: 0,
   stage: stageAt(0),
+  stageBanner: null,
   titleButton: null,
   endButton: null,
   wasSpotted: false,
@@ -92,6 +100,7 @@ function endRun(escaped) {
   } else {
     sounds.caught();
   }
+  game.bestScore = Math.max(game.bestScore, Math.floor(game.score));
 }
 
 function updatePlaying(dt) {
@@ -99,7 +108,19 @@ function updatePlaying(dt) {
   const speed = runSpeed();
   game.distance += (speed * dt) / 50; // 50 px of track is one metre
   game.score += ((speed * dt) / 50) * SCORE.perMetre; // kept fractional; shown floored
+  const prevStage = game.stage;
   game.stage = stageAt(game.distance);
+  if (game.stage !== prevStage && game.distance > 1) {
+    // New ground under the turkey's feet: say so, loudly, with the warning.
+    game.stageBanner = { label: game.stage.label, sub: game.stage.bannerSub, timer: 2.4 };
+  }
+  if (game.stageBanner) {
+    game.stageBanner.timer -= dt;
+    if (game.stageBanner.timer <= 0) game.stageBanner = null;
+  }
+  popups.update(dt);
+  shake.update(dt);
+  leaves.update(dt);
 
   if (game.comboTimer > 0) {
     game.comboTimer -= dt;
@@ -135,7 +156,17 @@ function updatePlaying(dt) {
     const mult = game.combo >= 3 ? 2 : 1;
     const value = { corn: SCORE.corn, pie: SCORE.pie, gravy: SCORE.gravy, feather: SCORE.goldenFeather }[pickup.type];
     game.score += value * mult;
+    popups.add(pickup.x + 17, pickup.y - 12, `+${value * mult}`, '#ffffff', 20);
     sounds.pickup(game.combo);
+  }
+
+  // Clean dodges pay: a fence jumped, a beam slid under, a knife shaved
+  // past. The popup is the receipt, so the player learns what earned it.
+  for (const dodge of spot.nearMiss) {
+    game.score += SCORE.nearMiss;
+    game.nearMisses += 1;
+    popups.add(turkey.centerX, turkey.y - 14, `CLOSE! +${SCORE.nearMiss}`, '#ffd700', 24);
+    sounds.nearMiss();
   }
 
   if (!turkey.invulnerable) {
@@ -143,6 +174,7 @@ function updatePlaying(dt) {
       if (hazard.kind === 'trap' && hazard.armed === false) continue;
       game.lives -= 1;
       turkey.hurt();
+      shake.trigger(8);
       sounds.hurt();
       if (hazard.kind === 'trap') hazard.armed = false;
       if (game.lives <= 0) {
@@ -172,12 +204,21 @@ function updatePlaying(dt) {
 
 function render() {
   drawBackground(ctx, game.stage, game.distance, game.time);
+  const off = shake.offset();
+  ctx.save();
+  ctx.translate(off.x, off.y);
   drawWorldObjects(ctx, world, game.time);
   drawFarmer(ctx, farmer, game.time);
   drawTurkey(ctx, turkey, game.time);
+  ctx.restore();
+  if (game.state === 'title' || (game.state === 'playing' && game.stage.name === 'FARMYARD')) {
+    leaves.draw(ctx);
+  }
   if (game.state === 'playing' || game.state === 'paused') drawHUD(ctx, { ...game, turkey, farmer });
+  popups.draw(ctx);
+  if (game.stageBanner && game.state === 'playing') drawStageBanner(ctx, game.stageBanner);
   if (game.state === 'title') {
-    game.titleButton = drawTitle(ctx, input.mouse, game.time);
+    game.titleButton = drawTitle(ctx, input.mouse, game.time, { distance: game.bestDistance, score: game.bestScore });
   } else if (game.state === 'caught' || game.state === 'escaped') {
     game.endButton = drawEndScreen(ctx, game, game.state === 'escaped', input.mouse);
   } else if (game.state === 'paused') {
@@ -192,6 +233,7 @@ function frame(timestamp) {
 
   if (game.state === 'title') {
     game.time += dt;
+    leaves.update(dt);
     sounds.ensure();
     if (input.confirmPressed() || (game.titleButton && input.clickedIn(game.titleButton))) {
       sounds.click();
@@ -225,9 +267,13 @@ window.__gobbleDash = {
   state() {
     return {
       state: game.state,
-      score: game.score,
+      score: Math.floor(game.score),
       distance: Math.floor(game.distance),
       lives: game.lives,
+      pickups: game.pickups,
+      nearMisses: game.nearMisses,
+      bestDistance: Math.floor(game.bestDistance),
+      bestScore: Math.floor(game.bestScore),
       farmerMode: farmer.mode,
       farmerX: Math.floor(farmer.x),
       turkeyX: Math.floor(turkey.x),
@@ -246,6 +292,47 @@ window.__gobbleDash = {
     world.distance = metres;
     turkey.reset(250);
     farmer.reset(1050);
+    // A fast-forwarded run still has to read true on the HUD: the score,
+    // the treats and the best line follow the distance they claim.
+    game.score = Math.floor(metres) * SCORE.perMetre;
+    game.pickups = Math.floor(metres / 90);
+    game.combo = 0;
+    game.comboTimer = 0;
+    game.lives = MAX_LIVES;
+    game.bestDistance = Math.max(game.bestDistance, metres);
+    game.bestScore = Math.max(game.bestScore, Math.floor(game.score));
+    popups.items = [];
+  },
+  // Stage a best line on the title screen for a screenshot: the state a
+  // real escaped run leaves behind, without playing one first.
+  setBest(distance, score) {
+    game.bestDistance = Math.max(game.bestDistance, distance);
+    game.bestScore = Math.max(game.bestScore, score);
+  },
+  // One call for the playtest bot: the run's state and the road ahead.
+  snapshot() {
+    return { state: this.state(), peek: this.peek() };
+  },
+  // What is coming at the turkey next: the playtest bot reads this, never
+  // a real player.
+  peek() {
+    return {
+      state: game.state,
+      turkeyY: Math.floor(turkey.y),
+      turkeyBottom: Math.floor(turkey.y + turkey.height),
+      onGround: turkey.onGround,
+      hidden: turkey.hidden,
+      ducking: turkey.ducking,
+      sprinting: turkey.sprinting,
+      runSpeed: Math.floor(runSpeed()),
+      stamina: Math.floor(turkey.stamina),
+      farmerX: Math.floor(farmer.x),
+      obstacles: world.obstacles
+        .filter((ob) => ob.x > turkey.x - 40 && ob.x < 900)
+        .map((ob) => ({ kind: ob.kind, x: Math.floor(ob.x), y: Math.floor(ob.y), w: ob.w, h: ob.h, phase: ob.phase || null })),
+      knives: world.knives.map((kn) => ({ x: Math.floor(kn.x), y: Math.floor(kn.y) })),
+      pickups: world.pickups.filter((pk) => pk.x > turkey.x && pk.x < 900).length,
+    };
   },
   forceChase() {
     farmer.mode = 'chase';

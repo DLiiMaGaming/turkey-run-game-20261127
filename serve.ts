@@ -20,4 +20,4 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(8080, () => console.log('Gobble Dash at http://localhost:8080'));
+server.listen(process.env.PORT || 8080, () => console.log('Gobble Dash at http://localhost:8080'));

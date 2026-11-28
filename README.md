@@ -30,6 +30,35 @@ node serve.ts   # http://localhost:8080
 | `M` | Mute |
 | `R` | Run again after an ending |
 
+## What's new in v2
+
+- **Near-miss bonus** — jump a fence clean, slide under a beam, or let a
+  carving knife shave past, and the game pays `CLOSE! +25` with a floating
+  popup and a two-note blip. Dodging well is now worth points, not just
+  survival.
+- **Stage banners** — crossing into the barn or the kitchen flashes a big
+  banner with that stage's warning, so the run's rising danger reads at a
+  glance.
+- **Best run on the title** — after a run, the title shows your best
+  distance and score: the reason to run again.
+- **Richer scenery** — autumn trees march past the farmyard, leaves drift
+  over the title and the farmyard, and the kitchen has a leaf garland, a
+  shelf with the pumpkin pie, and a proper oven: stovetop burners, a pie
+  cooling on top, and fire glowing behind its door window.
+- **Clearer feedback** — pickups pop their points where they were grabbed,
+  and a hurt turkey shakes the screen for a beat.
+- **A farmer who tires** — a chase cannot run forever: after a few seconds
+  Farmer Bram is winded, bent over panting, and the turkey that kept
+  running gets its breather (sooner in the kitchen, where he runs
+  hardest). After he gives up a chase or a search he needs a few seconds
+  before he can spot the turkey again, so one chase cannot roll straight
+  into the next from closer and closer. And the run's first hay bale
+  always arrives before the first chase, so hiding is learned before it
+  is needed.
+- **Cleaner structure** — scenery moved out of `render.js` into
+  `src/scenery.js`, and all the juice (popups, shake, leaves) lives in
+  `src/effects.js`, one job per file.
+
 ## What's in the game
 
 - **A farmer with a brain** — Farmer Bram patrols, spots you in his vision
@@ -53,7 +82,7 @@ node serve.ts   # http://localhost:8080
   `/output` and writes `dossier.json` (Node 22, standard library only).
 - `game/` — the playable game as static files (`index.html` + `src/`).
 - `game/src/` — one file per job: `config`, `input`, `audio`, `turkey`,
-  `farmer`, `world`, `render`, `main`.
+  `farmer`, `world`, `render`, `scenery`, `effects`, `main`.
 - `screenshots/` — real renders of the game taken while playtesting.
 - `vendor/makefun-game.ts` — the kit's dossier library, unchanged.
 
